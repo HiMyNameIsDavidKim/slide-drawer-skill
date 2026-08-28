@@ -1,0 +1,21 @@
+{
+  "name": "slide-drawer",
+  "description": "Build presentation decks as 16:9 HTML slides, export them to PDF or PPTX, and restore existing PDF or PPTX decks as editable semantic HTML.",
+  "owner": {
+    "name": "HiMyNameIsDavidKim",
+    "email": "rkfka1401@gmail.com",
+    "url": "https://github.com/HiMyNameIsDavidKim"
+  },
+  "plugins": [
+    {
+      "name": "slide-drawer",
+      "source": "./",
+      "description": "Build presentation decks as 16:9 HTML slides, export them to PDF or PPTX, and restore existing PDF or PPTX decks as editable semantic HTML.",
+      "version": "0.1.0",
+      "author": {
+        "name": "HiMyNameIsDavidKim"
+      },
+      "category": "developer-tools"
+    }
+  ]
+}

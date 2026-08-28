@@ -1,0 +1,30 @@
+{
+  "name": "slide-drawer",
+  "version": "0.1.0",
+  "description": "Build presentation decks as 16:9 HTML slides, export them to PDF or PPTX, and restore existing PDF or PPTX decks as editable semantic HTML.",
+  "license": "MIT",
+  "keywords": [
+    "presentation",
+    "slides",
+    "deck",
+    "html",
+    "pptx",
+    "pdf",
+    "playwright",
+    "writing",
+    "restore",
+    "pdf-to-html",
+    "semantic-html",
+    "tables",
+    "charts",
+    "ocr",
+    "multilingual"
+  ],
+  "author": {
+    "name": "HiMyNameIsDavidKim",
+    "email": "rkfka1401@gmail.com",
+    "url": "https://github.com/HiMyNameIsDavidKim"
+  },
+  "homepage": "https://github.com/HiMyNameIsDavidKim/slide-drawer-skill",
+  "repository": "https://github.com/HiMyNameIsDavidKim/slide-drawer-skill"
+}

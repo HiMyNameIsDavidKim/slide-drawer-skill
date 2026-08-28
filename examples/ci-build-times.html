@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<!-- lang drives line-breaking rules. Set it to the deck's prose language:
+     English deck: no keep-all, balance on headings. See references/language-notes.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CI build times · Platform Q3</title>
+<style>
+/* ── Palette: dark instance, contrast-validated ────────────────────────── */
+:root{
+  --surface:#1a1a19;      /* slide face */
+  --plane:#0d0d0d;        /* page behind the slides */
+  --ink:#ffffff;          /* primary text */
+  --ink2:#c3c2b7;         /* secondary text — body copy default */
+  --muted:#898781;        /* captions, axes, table headers */
+  --s1:#3987e5;           /* series 1 / primary accent (blue) */
+  --s2:#d95926;           /* series 2 (orange) */
+  --s3:#199e70;           /* series 3 (aqua) */
+  --good:#0ca30c;
+  --warn:#fab219;
+  --critical:#d03b3b;     /* failure values only — never decoration */
+  --grid:#2c2c2a;         /* gridlines, bar tracks */
+  --line:#383835;         /* baselines */
+  --border:rgba(255,255,255,.10);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--plane);
+  font-family:"Segoe UI","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  /* CJK scripts wrap at word boundaries, not characters. Without keep-all you get
+     breaks mid-word, e.g. "Deploy 에/서만". Drop keep-all for Latin-script decks
+     and add text-wrap:balance on headings instead — see language-notes.md. */
+  overflow-wrap:break-word;
+}
+code{font-family:Consolas,"D2Coding","Courier New",monospace;font-size:.94em;
+     color:var(--ink);background:rgba(255,255,255,.06);padding:1px 7px;border-radius:5px}
+.slide{
+  position:relative;
+  width:1920px;height:1080px;
+  background:
+    radial-gradient(1200px 700px at 82% -10%, rgba(57,135,229,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(217,89,38,.06), transparent 60%),
+    var(--surface);
+  color:var(--ink);
+  padding:60px 84px 56px;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+/* ── Header ───────────────────────────────────────────────────────────── */
+.hd{display:flex;align-items:flex-end;justify-content:space-between;
+    border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:34px;flex:0 0 auto}
+.hd-l{display:flex;flex-direction:column;gap:10px}
+.kick{font-size:22px;font-weight:600;letter-spacing:.14em;color:var(--s1);text-transform:uppercase}
+.ttl{font-size:46px;font-weight:700;line-height:1.15;letter-spacing:-.01em;text-wrap:balance}
+.ttl em{font-style:normal;color:var(--s1)}
+.pg{font-size:22px;color:var(--muted);font-variant-numeric:tabular-nums;padding-bottom:6px}
+/* Body sits in the vertical center of the height left under the header. Cards keep
+   their natural height, so a sparse slide has no hollow card interiors and the
+   leftover height splits above and below. Top alignment was measured and rejected:
+   it pools all the slack into one block at the bottom, which reads worse. */
+.body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+      justify-content:center;gap:28px}
+/* ── Cards — the workhorse. One card carries one claim. ───────────────── */
+.card{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:14px;
+      padding:34px 38px;box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+.card.accent{border-color:rgba(57,135,229,.42);
+             background:linear-gradient(180deg,rgba(57,135,229,.12),rgba(57,135,229,.03))}
+.card.warnbox{border-color:rgba(250,178,25,.38);
+              background:linear-gradient(180deg,rgba(250,178,25,.10),rgba(250,178,25,.02))}
+.ch{font-size:25px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:12px}
+.ch .dot{width:12px;height:12px;border-radius:50%;background:var(--s1);flex:0 0 auto}
+.ch .dot.o{background:var(--s2)} .ch .dot.a{background:var(--s3)}
+p,li{font-size:26px;line-height:1.55;color:var(--ink2)}
+p.lead{font-size:29px;color:var(--ink)}
+strong{color:var(--ink);font-weight:700}
+b.hl{color:var(--s1);font-weight:700}
+b.ho{color:var(--s2);font-weight:700}
+b.hc{color:var(--critical);font-weight:700}
+ul{list-style:none;display:flex;flex-direction:column;gap:12px}
+ul li{position:relative;padding-left:26px}
+ul li::before{content:"";position:absolute;left:2px;top:14px;width:8px;height:8px;
+              border-radius:50%;background:var(--muted)}
+ol{padding-left:34px;display:flex;flex-direction:column;gap:12px}
+ol li::marker{color:var(--s1);font-weight:700}
+/* ── Layout grids ─────────────────────────────────────────────────────── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid2.w{grid-template-columns:1.35fr 1fr}
+.grid2.n{grid-template-columns:1fr 1.35fr}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.rows{display:flex;flex-direction:column;gap:24px}
+/* ── Tables ───────────────────────────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:25px}
+th,td{padding:15px 18px;text-align:left;border-bottom:1px solid var(--grid)}
+/* Headers are not uppercased. Lowercase proper nouns like npm·curl get distorted
+   into NPM·CURL, which reads as a different token than the one in the source. */
+th{font-size:21px;font-weight:700;color:var(--muted);letter-spacing:.05em;
+   border-bottom:1px solid var(--line)}
+td{color:var(--ink2)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+td strong{color:var(--ink)}
+.tag{display:inline-block;font-size:20px;font-weight:700;padding:3px 12px;border-radius:999px;
+     border:1px solid var(--border);color:var(--ink2)}
+.tag.best{color:var(--s1);border-color:rgba(57,135,229,.5);background:rgba(57,135,229,.12)}
+.tag.bad{color:var(--critical);border-color:rgba(208,59,59,.5);background:rgba(208,59,59,.12)}
+.tag.na{color:var(--muted)}
+/* For cells that must not break mid-token — document names, number+unit pairs. */
+.nw{white-space:nowrap}
+/* ── Bars — 20px thick, 4px round on the data end only ────────────────── */
+.bars{display:flex;flex-direction:column;gap:16px}
+.brow{display:grid;grid-template-columns:190px 1fr 92px;align-items:center;gap:18px}
+.blab{font-size:24px;color:var(--ink2)}
+.btrack{height:20px;background:var(--grid);border-radius:0 4px 4px 0;position:relative}
+.btrack>i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0}
+.btrack>i.o{background:var(--s2)} .btrack>i.a{background:var(--s3)}
+/* A zero value still needs a visible mark, or the row reads as "not measured". */
+.btrack>i.z{background:var(--critical);min-width:3px;border-radius:0}
+.bval{font-size:24px;font-weight:700;color:var(--ink);text-align:right;
+      font-variant-numeric:tabular-nums}
+.bpair{display:flex;flex-direction:column;gap:2px} /* 2px gap inside a series pair */
+.legend{display:flex;gap:28px;align-items:center;font-size:22px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:9px}
+.legend i{width:16px;height:16px;border-radius:4px;background:var(--s1);display:block}
+.legend i.o{background:var(--s2)}
+/* ── KPI tiles ────────────────────────────────────────────────────────── */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.kpi{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:14px;
+     padding:24px 30px}
+.kpi .k{font-size:22px;color:var(--muted);letter-spacing:.05em;margin-bottom:6px}
+.kpi .v{font-size:78px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.kpi .s{font-size:21px;color:var(--muted);margin-top:8px}
+.kpi.blue .v{color:var(--s1)}
+/* ── Code / directory trees ───────────────────────────────────────────── */
+pre{font-family:Consolas,"D2Coding","Courier New",monospace;font-size:22px;line-height:1.5;
+    color:var(--ink2);white-space:pre;overflow:hidden}
+pre b{color:var(--s1);font-weight:700}
+pre i{color:var(--muted);font-style:normal}
+/* ── Pipeline / step flow ─────────────────────────────────────────────── */
+.flow{display:flex;align-items:stretch;gap:0}
+.step{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--border);
+      padding:22px 18px;position:relative;display:flex;flex-direction:column;gap:8px}
+.step:first-child{border-radius:14px 0 0 14px}
+.step:last-child{border-radius:0 14px 14px 0}
+.step+.step{border-left:none}
+.step .no{font-size:21px;font-weight:700;color:var(--s1)}
+.step .nm{font-size:26px;font-weight:700;color:var(--ink)}
+.step .ds{font-size:21px;color:var(--muted);line-height:1.4}
+.step.api{background:linear-gradient(180deg,rgba(57,135,229,.14),rgba(57,135,229,.03))}
+/* ── Misc ─────────────────────────────────────────────────────────────── */
+.note{font-size:22px;color:var(--muted);line-height:1.5}
+.arrow{font-size:26px;color:var(--s1);font-weight:700}
+.big{font-size:34px;font-weight:700;color:var(--ink);line-height:1.35}
+.quote{border-left:3px solid var(--s1);padding-left:22px;font-size:26px;color:var(--ink2);
+       line-height:1.55}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+/* ── Cover ────────────────────────────────────────────────────────────── */
+.cover{justify-content:center;gap:0;padding:0 130px}
+.cover .eyebrow{font-size:26px;letter-spacing:.28em;color:var(--s1);font-weight:600;
+                margin-bottom:34px}
+.cover h1{font-size:92px;font-weight:700;line-height:1.14;letter-spacing:-.02em;text-wrap:balance;
+          margin-bottom:26px}
+.cover h1 em{font-style:normal;color:var(--s1)}
+.cover .sub{font-size:32px;color:var(--ink2);line-height:1.5;margin-bottom:56px}
+.cover .meta{display:flex;gap:56px;padding-top:34px;border-top:1px solid var(--border)}
+.cover .meta div{display:flex;flex-direction:column;gap:8px}
+.cover .meta .mk{font-size:21px;color:var(--muted);letter-spacing:.08em}
+.cover .meta .mv{font-size:27px;color:var(--ink);font-weight:600}
+/* ── Table of contents ────────────────────────────────────────────────── */
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:22px 44px;align-content:center;flex:1}
+.toc a,.toc div.ti{display:flex;align-items:center;gap:24px;padding:22px 26px;
+    border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.03)}
+.toc .tn{font-size:34px;font-weight:700;color:var(--s1);width:52px;
+         font-variant-numeric:tabular-nums}
+.toc .tt{font-size:29px;font-weight:600;color:var(--ink)}
+.toc .td{font-size:21px;color:var(--muted);margin-top:4px}
+/* ── Section divider ──────────────────────────────────────────────────── */
+.sec{justify-content:center;padding-left:130px}
+.sec .sn{font-size:150px;font-weight:700;color:rgba(57,135,229,.28);line-height:1}
+.sec .st{font-size:66px;font-weight:700;margin:14px 0 20px}
+.sec .sd{font-size:28px;color:var(--ink2);line-height:1.55;max-width:1100px}
+
+/* ── Print: 1920px is 20in at 96dpi, so zoom to land 13.333 x 7.5in ─────── */
+@page{size:13.333in 7.5in;margin:0}
+@media print{
+  body{background:#fff;margin:0;padding:0}
+  .slide{zoom:.6666667;break-after:page;margin:0}
+  .slide:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ 1 · cover ════════════════════════════════════════════════════════ -->
+<section class="slide cover">
+  <div class="eyebrow">PLATFORM · Q3 REVIEW</div>
+  <h1>Cutting CI from twelve minutes to <em>under five</em></h1>
+  <div class="sub">
+    <strong>Every deploy in twelve repositories waits on this pipeline.</strong><br>
+    Four stages re-timed over six weeks; the fix turned out to be one cache key.
+  </div>
+  <div class="meta">
+    <div><span class="mk">SCOPE</span><span class="mv">12 repositories</span></div>
+    <div><span class="mk">WINDOW</span><span class="mv">6 weeks</span></div>
+    <div><span class="mk">RESULT</span><span class="mv">p50 4m 40s</span></div>
+  </div>
+</section>
+
+<!-- ══ 2 · contents ═════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Q3 review</div>
+      <div class="ttl">Contents</div>
+    </div><div class="pg">01</div>
+  </div>
+  <div class="toc">
+    <div class="ti"><div class="tn">01</div><div><div class="tt">Where the time went</div>
+      <div class="td">One stage holds 71% of the run</div></div></div>
+    <div class="ti"><div class="tn">02</div><div><div class="tt">The four stages</div>
+      <div class="td">What each does, and why it costs what it does</div></div></div>
+    <div class="ti"><div class="tn">03</div><div><div class="tt">Why the cache kept missing</div>
+      <div class="td">One lockfile, twelve workspaces</div></div></div>
+    <div class="ti"><div class="tn">04</div><div><div class="tt">Rollout</div>
+      <div class="td">Four steps, one repository first</div></div></div>
+    <div class="ti"><div class="tn">05</div><div><div class="tt">Result</div>
+      <div class="td">Measured over 2,890 runs</div></div></div>
+    <div class="ti"><div class="tn">06</div><div><div class="tt">Summary</div>
+      <div class="td">What we would tell another team</div></div></div>
+  </div>
+</section>
+
+<!-- ══ 3 · bars ═════════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Measurement</div>
+      <div class="ttl">Where the time went: <em>install is 71% of the run</em></div>
+    </div><div class="pg">02</div>
+  </div>
+  <div class="body">
+    <div class="card accent">
+      <p class="lead">All four stages were instrumented for two weeks before anything changed, across
+      3,140 runs in twelve repositories.<br>
+      Nothing was tuned during the window — a Q1 attempt had moved three things at once and could not
+      attribute the outcome to any of them.</p>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="dot"></span>One stage costs more than the other three together</div>
+      <div class="bars" style="margin-top:22px">
+        <div class="brow" style="grid-template-columns:150px 1fr 118px">
+          <div class="blab">install</div>
+          <div class="btrack"><i style="width:100%"></i></div>
+          <div class="bval">8m 30s</div></div>
+        <div class="brow" style="grid-template-columns:150px 1fr 118px">
+          <div class="blab">build</div>
+          <div class="btrack"><i style="width:19.6%"></i></div>
+          <div class="bval">1m 40s</div></div>
+        <div class="brow" style="grid-template-columns:150px 1fr 118px">
+          <div class="blab">test</div>
+          <div class="btrack"><i style="width:15.7%"></i></div>
+          <div class="bval">1m 20s</div></div>
+        <div class="brow" style="grid-template-columns:150px 1fr 118px">
+          <div class="blab">publish</div>
+          <div class="btrack"><i style="width:5.9%"></i></div>
+          <div class="bval">0m 30s</div></div>
+      </div>
+      <div class="note" style="margin-top:20px">p50 per stage. Install misses its cache on roughly two
+      runs out of three, and a miss reinstalls every workspace from the registry.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 4 · table ════════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Measurement</div>
+      <div class="ttl">The four stages</div>
+    </div><div class="pg">03</div>
+  </div>
+  <div class="body">
+    <table>
+      <colgroup><col style="width:150px"><col style="width:150px"><col><col></colgroup>
+      <tr><th>Stage</th><th class="n">p50</th><th>What it does</th><th>Why it costs what it does</th></tr>
+      <tr><td><strong>install</strong></td><td class="n"><b class="hc">8m 30s</b></td>
+        <td>Restores dependencies for twelve workspaces</td>
+        <td>The cache missed on two runs in three, and every miss reinstalls all twelve</td></tr>
+      <tr><td><strong>build</strong></td><td class="n">1m 40s</td>
+        <td>Compiles TypeScript and bundles each workspace</td>
+        <td>Incremental compilation is holding — only changed files rebuild</td></tr>
+      <tr><td><strong>test</strong></td><td class="n">1m 20s</td>
+        <td>Unit and integration suites, sharded four ways</td>
+        <td>Already parallel; the four shards finish within twenty seconds of each other</td></tr>
+      <tr><td><strong>publish</strong></td><td class="n">0m 30s</td>
+        <td>Uploads artifacts and tags the release</td>
+        <td>Mostly network wait, and its <span class="nw">p95 of 1m 10s</span> is upload variance</td></tr>
+    </table>
+    <div class="note">Three of the four stages are behaving as designed. That is what made the next
+    question a narrow one.</div>
+  </div>
+</section>
+
+<!-- ══ 5 · grid2 ════════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Cause</div>
+      <div class="ttl">A lockfile describes the repository, <em>not a workspace</em></div>
+    </div><div class="pg">04</div>
+  </div>
+  <div class="body">
+    <div class="card accent">
+      <p class="lead">The install cache was keyed on a hash of the lockfile, and the monorepo has one
+      lockfile at its root covering all twelve workspaces.</p>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="ch"><span class="dot"></span>Any dependency change invalidated all twelve</div>
+        <p>A version bump in the internal logging package rewrote the lockfile, which dropped the
+        install cache for the eleven workspaces that never import it.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot o"></span>The churn rate and the miss rate are one number</div>
+        <p>The lockfile changed on <b class="ho">68%</b> of runs and the cache hit on
+        <b class="ho">31%</b>. Those are the same fact stated twice.</p>
+      </div>
+    </div>
+    <div class="card warnbox">
+      <p><strong>A cache key is a claim about what invalidates the work.</strong></p>
+      <p style="margin-top:18px">When the key is coarser than the work it protects, the miss rate
+      follows that ratio — and the ratio is measurable before anything is changed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 6 · flow ═════════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Fix</div>
+      <div class="ttl">Rollout: <em>① flag · ② measure · ③ roll · ④ gate</em></div>
+    </div><div class="pg">05</div>
+  </div>
+  <div class="body">
+    <div class="card accent">
+      <p class="lead">The key became a hash of the resolved dependency list for each workspace — the
+      packages that workspace actually pulls in, with versions, after resolution.</p>
+    </div>
+    <div class="flow">
+      <div class="step"><div class="no">① FLAG</div><div class="nm">One repository</div>
+        <div class="ds">New key behind a flag, old key still filling its cache so a rollback stays warm</div></div>
+      <div class="step"><div class="no">② MEASURE</div><div class="nm">Two weeks</div>
+        <div class="ds">Hit rate settled at 91%, against a 93% ceiling set by real dependency churn</div></div>
+      <div class="step"><div class="no">③ ROLL</div><div class="nm">Eleven repositories</div>
+        <div class="ds">Three days, two or three at a time, each verified before the next</div></div>
+      <div class="step"><div class="no">④ GATE</div><div class="nm">Weekly check</div>
+        <div class="ds">The health check fails if p50 crosses six minutes, so drift surfaces on its own</div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="dot"></span>Step four is the one that keeps the result</div>
+      <p>It is also the easiest to skip. Without it the pipeline drifts back over a quarter and nobody
+      is looking at the number that would say so.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 7 · kpis ═════════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Result</div>
+      <div class="ttl">Result: <em>4m 40s at p50, from 12m 00s</em></div>
+    </div><div class="pg">06</div>
+  </div>
+  <div class="body">
+    <div class="kpis">
+      <div class="kpi blue"><div class="k">P50 RUN TIME</div><div class="v">4m 40s</div>
+        <div class="s">was 12m 00s</div></div>
+      <div class="kpi"><div class="k">CACHE HIT RATE</div><div class="v">93%</div>
+        <div class="s">was 31%</div></div>
+      <div class="kpi"><div class="k">INSTALL P50</div><div class="v">1m 10s</div>
+        <div class="s">was 8m 30s</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="ch"><span class="dot"></span>The tail moved further than the median</div>
+        <p>p95 fell from 19m 50s to 7m 20s. A cold cache used to mean reinstalling twelve workspaces;
+        now it means reinstalling one.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot o"></span>What did not change</div>
+        <table style="font-size:24px"><tbody>
+          <tr><td>build</td><td class="c"><strong>1m 40s</strong></td></tr>
+          <tr><td>test</td><td class="c"><strong>1m 20s</strong></td></tr>
+          <tr><td>publish</td><td class="c"><strong>0m 30s</strong></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+    <div class="note">Measured over 2,890 runs in the six weeks after rollout. The other three stages
+    were not touched and did not move.</div>
+  </div>
+</section>
+
+<!-- ══ 8 · summary ══════════════════════════════════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Q3 review</div>
+      <div class="ttl">Summary</div>
+    </div><div class="pg">07</div>
+  </div>
+  <div class="body">
+    <div class="grid3">
+      <div class="card">
+        <div class="ch"><span class="dot"></span>Measure first, and change one thing at a time</div>
+        <p>The Q1 attempt tuned three things at once and could not say which one helped.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot o"></span>Fix the stage that dominates, not the one that annoys</div>
+        <p>Test drew the complaints because its failures are what engineers read. It was 11% of the run.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot a"></span>Key the cache to the work, not to the repository</div>
+        <p>A key coarser than the work it protects misses in proportion to how much coarser it is.</p>
+      </div>
+    </div>
+    <div class="card accent">
+      <p class="lead"><strong>p50 is now 4m 40s and the gate holds it under six minutes.</strong><br>
+      The next candidate is publish, where the p95 spread is upload variance we do not yet control.</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

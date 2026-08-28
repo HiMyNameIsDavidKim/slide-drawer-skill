@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<!-- lang drives line-breaking rules. Set it to the deck's prose language:
+     ko/ja/zh need word-break:keep-all (see references/language-notes.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deck title</title>
+<style>
+/* ── Palette: dark instance, contrast-validated ────────────────────────── */
+:root{
+  --surface:#1a1a19;      /* slide face */
+  --plane:#0d0d0d;        /* page behind the slides */
+  --ink:#ffffff;          /* primary text */
+  --ink2:#c3c2b7;         /* secondary text — body copy default */
+  --muted:#898781;        /* captions, axes, table headers */
+  --s1:#3987e5;           /* series 1 / primary accent (blue) */
+  --s2:#d95926;           /* series 2 (orange) */
+  --s3:#199e70;           /* series 3 (aqua) */
+  --good:#0ca30c;
+  --warn:#fab219;
+  --critical:#d03b3b;     /* failure values only — never decoration */
+  --grid:#2c2c2a;         /* gridlines, bar tracks */
+  --line:#383835;         /* baselines */
+  --border:rgba(255,255,255,.10);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--plane);
+  font-family:"Segoe UI","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  /* CJK scripts wrap at word boundaries, not characters. Without keep-all you get
+     breaks mid-word, e.g. "Deploy 에/서만". Drop keep-all for Latin-script decks
+     and add text-wrap:balance on headings instead — see language-notes.md. */
+  word-break:keep-all;
+  overflow-wrap:break-word;
+}
+code{font-family:Consolas,"D2Coding","Courier New",monospace;font-size:.94em;
+     color:var(--ink);background:rgba(255,255,255,.06);padding:1px 7px;border-radius:5px}
+.slide{
+  position:relative;
+  width:1920px;height:1080px;
+  background:
+    radial-gradient(1200px 700px at 82% -10%, rgba(57,135,229,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(217,89,38,.06), transparent 60%),
+    var(--surface);
+  color:var(--ink);
+  padding:60px 84px 56px;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+/* ── Header ───────────────────────────────────────────────────────────── */
+.hd{display:flex;align-items:flex-end;justify-content:space-between;
+    border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:34px;flex:0 0 auto}
+.hd-l{display:flex;flex-direction:column;gap:10px}
+.kick{font-size:22px;font-weight:600;letter-spacing:.14em;color:var(--s1);text-transform:uppercase}
+.ttl{font-size:46px;font-weight:700;line-height:1.15;letter-spacing:-.01em}
+.ttl em{font-style:normal;color:var(--s1)}
+.pg{font-size:22px;color:var(--muted);font-variant-numeric:tabular-nums;padding-bottom:6px}
+/* Body sits in the vertical center of the height left under the header. Cards keep
+   their natural height, so a sparse slide has no hollow card interiors and the
+   leftover height splits above and below. Top alignment was measured and rejected:
+   it pools all the slack into one block at the bottom, which reads worse. */
+.body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+      justify-content:center;gap:28px}
+/* ── Cards — the workhorse. One card carries one claim. ───────────────── */
+.card{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:14px;
+      padding:34px 38px;box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+.card.accent{border-color:rgba(57,135,229,.42);
+             background:linear-gradient(180deg,rgba(57,135,229,.12),rgba(57,135,229,.03))}
+.card.warnbox{border-color:rgba(250,178,25,.38);
+              background:linear-gradient(180deg,rgba(250,178,25,.10),rgba(250,178,25,.02))}
+.ch{font-size:25px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:12px}
+.ch .dot{width:12px;height:12px;border-radius:50%;background:var(--s1);flex:0 0 auto}
+.ch .dot.o{background:var(--s2)} .ch .dot.a{background:var(--s3)}
+p,li{font-size:26px;line-height:1.55;color:var(--ink2)}
+p.lead{font-size:29px;color:var(--ink)}
+strong{color:var(--ink);font-weight:700}
+b.hl{color:var(--s1);font-weight:700}
+b.ho{color:var(--s2);font-weight:700}
+b.hc{color:var(--critical);font-weight:700}
+ul{list-style:none;display:flex;flex-direction:column;gap:12px}
+ul li{position:relative;padding-left:26px}
+ul li::before{content:"";position:absolute;left:2px;top:14px;width:8px;height:8px;
+              border-radius:50%;background:var(--muted)}
+ol{padding-left:34px;display:flex;flex-direction:column;gap:12px}
+ol li::marker{color:var(--s1);font-weight:700}
+/* ── Layout grids ─────────────────────────────────────────────────────── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid2.w{grid-template-columns:1.35fr 1fr}
+.grid2.n{grid-template-columns:1fr 1.35fr}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.rows{display:flex;flex-direction:column;gap:24px}
+/* ── Tables ───────────────────────────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:25px}
+th,td{padding:15px 18px;text-align:left;border-bottom:1px solid var(--grid)}
+/* Headers are not uppercased. Lowercase proper nouns like npm·curl get distorted
+   into NPM·CURL, which reads as a different token than the one in the source. */
+th{font-size:21px;font-weight:700;color:var(--muted);letter-spacing:.05em;
+   border-bottom:1px solid var(--line)}
+td{color:var(--ink2)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+td strong{color:var(--ink)}
+.tag{display:inline-block;font-size:20px;font-weight:700;padding:3px 12px;border-radius:999px;
+     border:1px solid var(--border);color:var(--ink2)}
+.tag.best{color:var(--s1);border-color:rgba(57,135,229,.5);background:rgba(57,135,229,.12)}
+.tag.bad{color:var(--critical);border-color:rgba(208,59,59,.5);background:rgba(208,59,59,.12)}
+.tag.na{color:var(--muted)}
+/* For cells that must not break mid-token — document names, number+unit pairs. */
+.nw{white-space:nowrap}
+/* ── Bars — 20px thick, 4px round on the data end only ────────────────── */
+.bars{display:flex;flex-direction:column;gap:16px}
+.brow{display:grid;grid-template-columns:190px 1fr 92px;align-items:center;gap:18px}
+.blab{font-size:24px;color:var(--ink2)}
+.btrack{height:20px;background:var(--grid);border-radius:0 4px 4px 0;position:relative}
+.btrack>i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0}
+.btrack>i.o{background:var(--s2)} .btrack>i.a{background:var(--s3)}
+/* A zero value still needs a visible mark, or the row reads as "not measured". */
+.btrack>i.z{background:var(--critical);min-width:3px;border-radius:0}
+.bval{font-size:24px;font-weight:700;color:var(--ink);text-align:right;
+      font-variant-numeric:tabular-nums}
+.bpair{display:flex;flex-direction:column;gap:2px} /* 2px gap inside a series pair */
+.legend{display:flex;gap:28px;align-items:center;font-size:22px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:9px}
+.legend i{width:16px;height:16px;border-radius:4px;background:var(--s1);display:block}
+.legend i.o{background:var(--s2)}
+/* ── KPI tiles ────────────────────────────────────────────────────────── */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.kpi{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:14px;
+     padding:24px 30px}
+.kpi .k{font-size:22px;color:var(--muted);letter-spacing:.05em;margin-bottom:6px}
+.kpi .v{font-size:78px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.kpi .s{font-size:21px;color:var(--muted);margin-top:8px}
+.kpi.blue .v{color:var(--s1)}
+/* ── Code / directory trees ───────────────────────────────────────────── */
+pre{font-family:Consolas,"D2Coding","Courier New",monospace;font-size:22px;line-height:1.5;
+    color:var(--ink2);white-space:pre;overflow:hidden}
+pre b{color:var(--s1);font-weight:700}
+pre i{color:var(--muted);font-style:normal}
+/* ── Pipeline / step flow ─────────────────────────────────────────────── */
+.flow{display:flex;align-items:stretch;gap:0}
+.step{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--border);
+      padding:22px 18px;position:relative;display:flex;flex-direction:column;gap:8px}
+.step:first-child{border-radius:14px 0 0 14px}
+.step:last-child{border-radius:0 14px 14px 0}
+.step+.step{border-left:none}
+.step .no{font-size:21px;font-weight:700;color:var(--s1)}
+.step .nm{font-size:26px;font-weight:700;color:var(--ink)}
+.step .ds{font-size:21px;color:var(--muted);line-height:1.4}
+.step.api{background:linear-gradient(180deg,rgba(57,135,229,.14),rgba(57,135,229,.03))}
+/* ── Misc ─────────────────────────────────────────────────────────────── */
+.note{font-size:22px;color:var(--muted);line-height:1.5}
+.arrow{font-size:26px;color:var(--s1);font-weight:700}
+.big{font-size:34px;font-weight:700;color:var(--ink);line-height:1.35}
+.quote{border-left:3px solid var(--s1);padding-left:22px;font-size:26px;color:var(--ink2);
+       line-height:1.55}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+/* ── Cover ────────────────────────────────────────────────────────────── */
+.cover{justify-content:center;gap:0;padding:0 130px}
+.cover .eyebrow{font-size:26px;letter-spacing:.28em;color:var(--s1);font-weight:600;
+                margin-bottom:34px}
+.cover h1{font-size:92px;font-weight:700;line-height:1.14;letter-spacing:-.02em;
+          margin-bottom:26px}
+.cover h1 em{font-style:normal;color:var(--s1)}
+.cover .sub{font-size:32px;color:var(--ink2);line-height:1.5;margin-bottom:56px}
+.cover .meta{display:flex;gap:56px;padding-top:34px;border-top:1px solid var(--border)}
+.cover .meta div{display:flex;flex-direction:column;gap:8px}
+.cover .meta .mk{font-size:21px;color:var(--muted);letter-spacing:.08em}
+.cover .meta .mv{font-size:27px;color:var(--ink);font-weight:600}
+/* ── Table of contents ────────────────────────────────────────────────── */
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:22px 44px;align-content:center;flex:1}
+.toc a,.toc div.ti{display:flex;align-items:center;gap:24px;padding:22px 26px;
+    border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.03)}
+.toc .tn{font-size:34px;font-weight:700;color:var(--s1);width:52px;
+         font-variant-numeric:tabular-nums}
+.toc .tt{font-size:29px;font-weight:600;color:var(--ink)}
+.toc .td{font-size:21px;color:var(--muted);margin-top:4px}
+/* ── Section divider ──────────────────────────────────────────────────── */
+.sec{justify-content:center;padding-left:130px}
+.sec .sn{font-size:150px;font-weight:700;color:rgba(57,135,229,.28);line-height:1}
+.sec .st{font-size:66px;font-weight:700;margin:14px 0 20px}
+.sec .sd{font-size:28px;color:var(--ink2);line-height:1.55;max-width:1100px}
+
+/* ── Print: 1920px is 20in at 96dpi, so zoom to land 13.333 x 7.5in ─────── */
+@page{size:13.333in 7.5in;margin:0}
+@media print{
+  body{background:#fff;margin:0;padding:0}
+  .slide{zoom:.6666667;break-after:page;margin:0}
+  .slide:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- Slides 1-4 are English. Slide 5 repeats the body layout in Korean so that
+     CJK line-breaking (word-break:keep-all) is exercised on every render.
+     Delete whichever set your deck does not use. -->
+
+<!-- ══ Slide type 1 of 3: cover ═════════════════════════════════════════ -->
+<section class="slide cover">
+  <div class="eyebrow">EYEBROW · CONTEXT LINE</div>
+  <h1>The subject <em>in one phrase</em></h1>
+  <div class="sub">
+    <strong>One sentence saying what this deck claims.</strong><br>
+    One sentence saying the scope that claim covers.
+  </div>
+  <div class="meta">
+    <div><span class="mk">SCOPE</span><span class="mv">What was done</span></div>
+    <div><span class="mk">SUBJECT</span><span class="mv">What it was done to</span></div>
+    <div><span class="mk">EFFORT</span><span class="mv">00 hours</span></div>
+  </div>
+</section>
+
+<!-- ══ Slide type 2 of 3: standard body — header + cards ════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Overview</div>
+      <div class="ttl">Emphasis in a title goes <em>at the end</em></div>
+    </div><div class="pg">01</div>
+  </div>
+  <div class="body">
+    <div class="card accent">
+      <p class="lead">One card carries one claim. Two sentences or more, break the line.<br>
+      The second sentence carries the evidence or the consequence of the first.</p>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <div class="ch"><span class="dot"></span>First claim</div>
+        <p>Keep the subject and the verb close together.
+        When there is a number, attach it <strong>inside the sentence as evidence</strong>.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot o"></span>Second claim</div>
+        <p>Cards placed in parallel share a sentence pattern.
+        If one ends in a noun, the rest end in a noun.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot a"></span>Third claim</div>
+        <p>Put the emphasis at the end of the sentence.
+        What the reader sees last is <b class="hl">what they remember</b>.</p>
+      </div>
+    </div>
+    <div class="card warnbox">
+      <p><strong>Caveats and limits go in a warnbox, separated from the claims.</strong></p>
+      <p style="margin-top:18px">Mixed into body cards, an assertion and its reservation
+      read as one block and blur each other.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══ Slide type 3 of 3: section divider ══════════════════════════════ -->
+<section class="slide sec">
+  <div class="sn">01</div>
+  <div class="st">Section title</div>
+  <div class="sd">One line stating the question this section answers.<br>
+  One line pointing at the direction of the answer.</div>
+</section>
+
+<!-- ══ Component reference: KPI · table · bars ═════════════════════════ -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Components</div>
+      <div class="ttl">Table · bars · KPI <em>markup skeletons</em></div>
+    </div><div class="pg">02</div>
+  </div>
+  <div class="body">
+    <div class="kpis">
+      <div class="kpi blue"><div class="k">METRIC NAME</div><div class="v">0.812</div>
+        <div class="s">One line of context</div></div>
+      <div class="kpi"><div class="k">METRIC NAME</div><div class="v">41</div>
+        <div class="s">Unit and range</div></div>
+      <div class="kpi"><div class="k">METRIC NAME</div><div class="v">4</div>
+        <div class="s">Items measured</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="ch"><span class="dot"></span>Table</div>
+        <table>
+          <tr><th>Item</th><th class="n">cached</th><th class="n">live</th><th class="c">Verdict</th></tr>
+          <tr><td class="nw">Document A</td><td class="n">0.874</td><td class="n">0.511</td>
+              <td class="c"><span class="tag best">cached</span></td></tr>
+          <tr><td class="nw">Document B</td><td class="n">0.000</td><td class="n">0.763</td>
+              <td class="c"><span class="tag bad">failed</span></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot o"></span>Bars</div>
+        <div class="bars">
+          <div class="brow"><div class="blab">Document A</div>
+            <div class="bpair">
+              <div class="btrack"><i style="width:87%"></i></div>
+              <div class="btrack"><i class="o" style="width:51%"></i></div>
+            </div><div class="bval">0.87</div></div>
+          <div class="brow"><div class="blab">Document B</div>
+            <div class="bpair">
+              <div class="btrack"><i class="z"></i></div>
+              <div class="btrack"><i class="o" style="width:76%"></i></div>
+            </div><div class="bval">0.00</div></div>
+        </div>
+        <div class="legend" style="margin-top:16px">
+          <span><i></i>cached</span><span><i class="o"></i>live</span>
+        </div>
+      </div>
+    </div>
+    <div class="note">Notes sit in muted, smaller than body — three levels of hierarchy, no more.</div>
+  </div>
+</section>
+
+<!-- ══ CJK check: same layout, Korean copy ═════════════════════════════ -->
+<!-- Keep this slide while building a CJK deck. Rendering it confirms that
+     word-break:keep-all is holding — without it, breaks land mid-word. -->
+<section class="slide">
+  <div class="hd">
+    <div class="hd-l">
+      <div class="kick">Overview</div>
+      <div class="ttl">제목의 <em>강조는 결론부</em>에</div>
+    </div><div class="pg">03</div>
+  </div>
+  <div class="body">
+    <div class="card accent">
+      <p class="lead">한 카드는 한 주장을 담습니다. 두 문장 이상이면 줄을 띄웁니다.<br>
+      이렇게 띄운 두 번째 문장이 첫 문장의 근거나 결과를 잇습니다.</p>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <div class="ch"><span class="dot"></span>첫 번째 주장</div>
+        <p>주어와 술어를 한 쌍으로 붙여 씁니다.
+        수치가 있으면 <strong>문장 안에서 근거로</strong> 붙입니다.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot o"></span>두 번째 주장</div>
+        <p>병렬로 놓인 카드는 문장 패턴을 맞춥니다.
+        하나가 명사로 끝나면 나머지도 명사로 끝냅니다.</p>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="dot a"></span>세 번째 주장</div>
+        <p>강조는 문장 뒤쪽에 둡니다.
+        읽는 사람이 마지막에 보는 것이 <b class="hl">기억에 남는 것</b>입니다.</p>
+      </div>
+    </div>
+    <div class="card warnbox">
+      <p><strong>단서나 한계는 warnbox로 분리합니다.</strong></p>
+      <p style="margin-top:18px">본문과 섞으면 주장과 유보가 한 덩어리로 읽혀
+      둘 다 흐려집니다.</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
